@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Service & Invoice Tracker Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: #f4f7f6;
+      color: #1e293b;
+      overflow-x: hidden;
+    }
+
+    /* Soft & Elegant Animations */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view {
+      animation: fadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(226, 232, 240, 0.8);
+      box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.06);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
+    }
+    .glass-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 18px 36px -12px rgba(15, 23, 42, 0.1);
+    }
+
+    .nav-item {
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .nav-item.active {
+      background: linear-gradient(135deg, #059669 0%, #047857 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 20px -6px rgba(5, 150, 105, 0.5);
+    }
+
+    /* Print Styling untuk Nota */
+    @media print {
+      body * { visibility: hidden; }
+      #printable-nota, #printable-nota * { visibility: visible; }
+      #printable-nota {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="flex min-h-screen">
+
+  <!-- SIDEBAR ELEGAN -->
+  <aside class="w-64 bg-[#0f2922] text-slate-200 flex flex-col justify-between p-5 shrink-0 sticky top-0 h-screen">
+    <div>
+      <div class="flex items-center gap-3 px-2 mb-8">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-white font-extrabold text-lg shadow-lg">
+          S
+        </div>
+        <div>
+          <h1 class="font-bold text-white tracking-tight text-base">ServiceTracker</h1>
+          <p class="text-[11px] text-emerald-300/80">Smart Workshop & POS</p>
+        </div>
+      </div>
+
+      <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 mb-2">Menu Utama</p>
+      <nav class="space-y-1.5">
+        <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left">
+          <span>📊</span> Dashboard & Omset
+        </button>
+        <button onclick="switchTab('cs')" id="nav-cs" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left text-slate-300 hover:bg-white/5">
+          <span>🧾</span> Meja CS & Nota
+        </button>
+        <button onclick="switchTab('teknisi')" id="nav-teknisi" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left text-slate-300 hover:bg-white/5">
+          <span>🛠️</span> Teknisi & Moving
+        </button>
+        <button onclick="switchTab('pengambilan')" id="nav-pengambilan" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left text-slate-300 hover:bg-white/5">
+          <span>📦</span> Pengambilan & Komplain
+        </button>
+      </nav>
+
+      <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 mt-7 mb-2">Koneksi Data</p>
+      <button onclick="openSettingsModal()" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 transition">
+        <span>🔗</span> Ganti Link Spreadsheet
+      </button>
+    </div>
+
+    <div class="bg-white/5 rounded-xl p-3.5 border border-white/10">
+      <div class="flex items-center gap-2 mb-1">
+        <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="conn-status" class="text-xs font-semibold text-white">Menghubungkan...</span>
+      </div>
+      <p id="active-sheet-name" class="text-[11px] text-slate-400 truncate">Memuat database...</p>
+    </div>
+  </aside>
+
+  <!-- KONTEN UTAMA -->
+  <main class="flex-1 p-6 lg:p-8 overflow-y-auto">
+    <!-- TOP BAR -->
+    <header class="flex flex-wrap items-center justify-between gap-4 mb-7">
+      <div>
+        <h2 id="page-title" class="text-2xl font-extrabold text-slate-800 tracking-tight">Dashboard & Laporan Omset</h2>
+        <p class="text-sm text-slate-500">Pantau performa harian teknisi, status servis, dan omset real-time.</p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <select id="month-selector" onchange="loadData()" class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+          <option value="DESEMBER">Tab: DESEMBER</option>
+          <option value="NOVEMBER">Tab: NOVEMBER</option>
+          <option value="OKTOBER">Tab: OKTOBER</option>
+        </select>
+
+        <input type="date" id="filter-date" onchange="renderAll()" class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm" title="Filter Tanggal Tertentu" />
+        <button onclick="clearDateFilter()" class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2">Semua Tgl</button>
+
+        <button onclick="loadData()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2">
+          <span>↻</span> Sync
+        </button>
+      </div>
+    </header>
+
+    <!-- TAB 1: DASHBOARD & LAPORAN OMSET -->
+    <section id="view-dashboard" class="animate-view space-y-6">
+      <!-- KPI CARDS -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="glass-card rounded-2xl p-5">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Omset Terkumpul</p>
+          <h3 id="kpi-omset" class="text-2xl font-extrabold text-emerald-600 mt-1">Rp 0</h3>
+          <p id="kpi-omset-sub" class="text-xs text-slate-500 mt-1">Dari unit selesai & lunas</p>
+        </div>
+        <div class="glass-card rounded-2xl p-5">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Sedang Dikerjakan</p>
+          <h3 id="kpi-proses" class="text-2xl font-extrabold text-blue-600 mt-1">0 Unit</h3>
+          <p class="text-xs text-slate-500 mt-1">Status Proses & Cek</p>
+        </div>
+        <div class="glass-card rounded-2xl p-5">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Selesai (Di Toko)</p>
+          <h3 id="kpi-belum-diambil" class="text-2xl font-extrabold text-amber-600 mt-1">0 Unit</h3>
+          <p class="text-xs text-slate-500 mt-1">Menunggu diambil pelanggan</p>
+        </div>
+        <div class="glass-card rounded-2xl p-5">
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Cancel / Komplain</p>
+          <h3 id="kpi-cancel" class="text-2xl font-extrabold text-rose-600 mt-1">0 Unit</h3>
+          <p class="text-xs text-slate-500 mt-1">Perlu perhatian khusus</p>
+        </div>
+      </div>
+
+      <!-- GRAFIK OMSET & PRODUKTIVITAS TEKNISI -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="glass-card rounded-2xl p-5 lg:col-span-2">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="font-bold text-slate-800">Grafik Omset Harian (Rp)</h4>
+            <span class="text-xs bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg font-semibold">Real-time Sheets</span>
+          </div>
+          <canvas id="chartOmset" height="110"></canvas>
+        </div>
+
+        <div class="glass-card rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h4 class="font-bold text-slate-800">Omset per Teknisi</h4>
+            <span class="text-xs text-slate-400">Klik nama untuk detail</span>
+          </div>
+          <canvas id="chartTeknisi" height="220"></canvas>
+        </div>
+      </div>
+
+      <!-- REKAP DETAIL PER TEKNISI (HP, LAPTOP, KENDALA, OMSET) -->
+      <div class="glass-card rounded-2xl p-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h4 class="font-bold text-slate-800 text-lg">Rincian Pengerjaan & Omset Teknisi</h4>
+            <p class="text-xs text-slate-500">Klik salah satu teknisi untuk melihat daftar merk HP/Laptop dan kendala yang dikerjakan.</p>
+          </div>
+          <div id="teknisi-pills" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div id="teknisi-detail-box" class="overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MEJA CS & CETAK NOTA (SPLIT SCREEN) -->
+    <section id="view-cs" class="hidden animate-view">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- FORM INPUT CS -->
+        <div class="glass-card rounded-2xl p-6 lg:col-span-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 class="font-bold text-slate-800">Input Penerimaan Servis (CS)</h3>
+            <button type="button" onclick="resetCsForm()" class="text-xs bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg font-semibold">Reset Form</button>
+          </div>
+
+          <form id="form-cs" onsubmit="submitCsForm(event)" class="space-y-3.5 text-sm">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">No. Nota *</label>
+                <input type="text" id="cs-nota" oninput="updateNotaPreview()" required class="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold text-emerald-700" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Tanggal Masuk</label>
+                <input type="text" id="cs-tgl" oninput="updateNotaPreview()" required class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Nama Pelanggan *</label>
+                <input type="text" id="cs-nama" oninput="updateNotaPreview()" placeholder="Contoh: Pak Budi" required class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">No. WhatsApp *</label>
+                <input type="text" id="cs-wa" oninput="updateNotaPreview()" placeholder="08123456789" required class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Jenis Unit</label>
+                <select id="cs-unit" onchange="updateNotaPreview()" class="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold">
+                  <option value="PHONE">PHONE (HP)</option>
+                  <option value="LAPTOP">LAPTOP</option>
+                  <option value="PRINTER">PRINTER</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Merk / Seri Unit *</label>
+                <input type="text" id="cs-seri" oninput="updateNotaPreview()" placeholder="Samsung A55 / Asus Vivobook" required class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Keluhan Pelanggan *</label>
+              <textarea id="cs-keluhan" oninput="updateNotaPreview()" rows="2" placeholder="Contoh: LCD pecah, tombol power keras..." required class="w-full border border-slate-200 rounded-xl px-3 py-2"></textarea>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">CS Penerima</label>
+                <input type="text" id="cs-petugas" oninput="updateNotaPreview()" placeholder="WAHID / MADIN" required class="w-full border border-slate-200 rounded-xl px-3 py-2 uppercase" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Teknisi Tujuan</label>
+                <input type="text" id="cs-teknisi" oninput="updateNotaPreview()" placeholder="BAGAS / IZZY" required class="w-full border border-slate-200 rounded-xl px-3 py-2 uppercase" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-600 mb-1">Estimasi Biaya</label>
+                <input type="number" id="cs-estimasi" oninput="updateNotaPreview()" placeholder="250000" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Kelengkapan / Catatan CS</label>
+              <input type="text" id="cs-ket" oninput="updateNotaPreview()" placeholder="Contoh: Unit + Charger / Tanpa SIM Card" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+            </div>
+
+            <button type="submit" id="btn-submit-cs" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold py-3 rounded-xl shadow-md transition">
+              Simpan ke Spreadsheet & Terbitkan Nota
+            </button>
+          </form>
+        </div>
+
+        <!-- PREVIEW NOTA LIVE -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Live Preview Tanda Terima Servis</span>
+            <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-sm transition">
+              🖨️ Cetak / Simpan PDF Nota
+            </button>
+          </div>
+
+          <div id="printable-nota" class="bg-white rounded-2xl p-8 border border-slate-200 shadow-sm">
+            <div class="flex justify-between items-start border-b-2 border-emerald-600 pb-5">
+              <div>
+                <h2 class="text-xl font-extrabold text-emerald-800 tracking-tight">TANDA TERIMA & INVOICE SERVIS</h2>
+                <p class="text-xs text-slate-500 mt-1">Pusat Layanan Perbaikan Smartphone, Laptop & Printer</p>
+              </div>
+              <div class="text-right">
+                <span class="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-lg font-extrabold text-sm">
+                  NOTA #<span id="prev-nota">7690</span>
+                </span>
+                <p class="text-xs text-slate-500 mt-1.5">Tanggal: <span id="prev-tgl" class="font-semibold text-slate-700">-</span></p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-6 py-5 border-b border-slate-100 text-sm">
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-bold uppercase text-slate-400">Data Pelanggan</p>
+                <p class="font-bold text-slate-800 text-base" id="prev-nama">Nama Pelanggan</p>
+                <p class="text-slate-600">WhatsApp: <span id="prev-wa" class="font-medium">-</span></p>
+              </div>
+              <div class="space-y-1.5">
+                <p class="text-[11px] font-bold uppercase text-slate-400">Detail Perangkat</p>
+                <p class="font-bold text-slate-800"><span id="prev-unit">PHONE</span> — <span id="prev-seri">-</span></p>
+                <p class="text-slate-600">Teknisi: <span id="prev-teknisi" class="font-semibold text-emerald-700">-</span></p>
+              </div>
+            </div>
+
+            <div class="py-5 space-y-3 text-sm">
+              <div>
+                <p class="text-[11px] font-bold uppercase text-slate-400 mb-1">Keluhan & Permintaan Perbaikan</p>
+                <div class="bg-slate-50 rounded-xl p-3.5 text-slate-700 font-medium border border-slate-100" id="prev-keluhan">
+                  -
+                </div>
+              </div>
+              <div class="flex justify-between items-center pt-2">
+                <p class="text-xs text-slate-500">Kelengkapan: <span id="prev-ket" class="font-semibold text-slate-700">-</span></p>
+                <div class="text-right">
+                  <p class="text-xs text-slate-400">Estimasi Biaya Awal</p>
+                  <p class="text-lg font-extrabold text-emerald-700" id="prev-estimasi">Rp 0</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-8 pt-8 mt-4 border-t border-dashed border-slate-200 text-center text-xs text-slate-500">
+              <div>
+                <p class="mb-12">Pelanggan,</p>
+                <p class="font-bold text-slate-700" id="prev-ttd-nama">( ............................ )</p>
+              </div>
+              <div>
+                <p class="mb-12">Customer Service,</p>
+                <p class="font-bold text-slate-700" id="prev-ttd-cs">( ............................ )</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: TEKNISI & MOVING -->
+    <section id="view-teknisi" class="hidden animate-view space-y-5">
+      <div class="glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <select id="filter-tek-nama" onchange="renderTeknisiTable()" class="border border-slate-200 rounded-xl px-3.5 py-2 text-sm font-semibold">
+            <option value="">Semua Teknisi</option>
+          </select>
+          <select id="filter-tek-status" onchange="renderTeknisiTable()" class="border border-slate-200 rounded-xl px-3.5 py-2 text-sm font-semibold">
+            <option value="">Semua Status</option>
+            <option value="PROSES">PROSES</option>
+            <option value="CEK">CEK</option>
+            <option value="DONE">DONE</option>
+            <option value="CANCEL">CANCEL</option>
+            <option value="KOMPLAIN">KOMPLAIN</option>
+          </select>
+        </div>
+        <input type="text" id="search-tek" onkeyup="renderTeknisiTable()" placeholder="Cari No Nota, Merk HP/Laptop, Nama..." class="border border-slate-200 rounded-xl px-4 py-2 text-sm w-full md:w-72" />
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                <th class="p-4">Nota & Tgl</th>
+                <th class="p-4">Pelanggan & Unit</th>
+                <th class="p-4">Keluhan & Kerusakan</th>
+                <th class="p-4">Teknisi & Riwayat Moving</th>
+                <th class="p-4">Status</th>
+                <th class="p-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-teknisi" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PENGAMBILAN, KONFIRMASI & KOMPLAIN -->
+    <section id="view-pengambilan" class="hidden animate-view space-y-5">
+      <div class="glass-card rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 class="font-bold text-slate-800">Pelacakan Pengambilan Unit, Kasir & Komplain</h3>
+          <p class="text-xs text-slate-500">Cek kode nota untuk riwayat teknisi, status konfirmasi WA, alasan belum diambil, dan input harga final.</p>
+        </div>
+        <input type="text" id="search-kasir" onkeyup="renderPengambilanTable()" placeholder="Ketik Kode Nota / Nama / No WA..." class="border-2 border-emerald-500/40 focus:border-emerald-600 rounded-xl px-4 py-2 text-sm w-full md:w-80 font-medium" />
+      </div>
+
+      <div class="glass-card rounded-2xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                <th class="p-4">No. Nota</th>
+                <th class="p-4">Pelanggan & Unit</th>
+                <th class="p-4">Teknisi & Perbaikan</th>
+                <th class="p-4">Status Konfirmasi & Pengambilan</th>
+                <th class="p-4">Harga Final</th>
+                <th class="p-4 text-right">Update Kasir / Komplain</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-pengambilan" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL UPDATE TEKNISI / MOVING / KASIR -->
+  <div id="modal-edit" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 class="font-extrabold text-lg text-slate-800">Update Nota #<span id="edit-nota-title"></span></h3>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-700 font-bold text-xl">&times;</button>
+      </div>
+
+      <form onsubmit="submitUpdateRecord(event)" class="space-y-4 text-sm">
+        <input type="hidden" id="edit-rowIndex" />
+        <input type="hidden" id="edit-noNota" />
+
+        <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+          <div>
+            <p class="text-[11px] text-slate-400 font-bold">PELANGGAN & UNIT</p>
+            <p id="edit-info-unit" class="font-bold text-slate-800"></p>
+          </div>
+          <div>
+            <p class="text-[11px] text-slate-400 font-bold">KELUHAN AWAL</p>
+            <p id="edit-info-keluhan" class="text-slate-700"></p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Status Pengerjaan / Unit</label>
+            <select id="edit-status" class="w-full border border-slate-200 rounded-xl px-3 py-2 font-bold">
+              <option value="PROSES">PROSES</option>
+              <option value="CEK">CEK</option>
+              <option value="DONE">DONE (Selesai di Toko)</option>
+              <option value="DIAMBIL">DIAMBIL (Sudah Diserahkan)</option>
+              <option value="CANCEL">CANCEL (Batal / Risiko Tinggi)</option>
+              <option value="KOMPLAIN">KOMPLAIN</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Teknisi Aktif (Moving Teknisi)</label>
+            <div class="flex gap-2">
+              <input type="text" id="edit-teknisi" class="w-full border border-slate-200 rounded-xl px-3 py-2 uppercase font-bold" />
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1">*Ubah nama teknisi di atas untuk otomatis mencatat Moving Teknisi.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Diagnosa Kerusakan</label>
+            <input type="text" id="edit-kerusakan" placeholder="Contoh: IC Power / LCD" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tindakan Perbaikan & Sparepart</label>
+            <input type="text" id="edit-perbaikan" placeholder="Ganti LCD Original" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Hasil QC</label>
+            <input type="text" id="edit-qc" placeholder="ALL QC AMAN" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Catatan Teknisi / Alasan Cancel</label>
+            <input type="text" id="edit-ketTeknisi" placeholder="Wajib diisi jika Cancel / Risiko Mesin" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+
+        <hr class="border-slate-100" />
+        <p class="text-xs font-extrabold uppercase text-emerald-700">Bagian Konfirmasi, Kasir & Pengambilan</p>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Status Konfirmasi ke Pelanggan</label>
+            <select id="edit-konfirmasi" onchange="autoFillKonfirmasiTime()" class="w-full border border-slate-200 rounded-xl px-3 py-2">
+              <option value="Belum Dikonfirmasi">Belum Dikonfirmasi</option>
+              <option value="Sudah Dikonfirmasi WA">Sudah Dikonfirmasi WA</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Waktu Konfirmasi / Alasan Belum Diambil</label>
+            <input type="text" id="edit-ketCs" placeholder="Tgl & Jam WA / Alasan masih di toko" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Harga Final (Keuangan)</label>
+            <input type="number" id="edit-harga" placeholder="350000" class="w-full border border-emerald-300 rounded-xl px-3 py-2 font-bold text-emerald-700" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Tgl & Jam Keluar/Diambil</label>
+            <input type="text" id="edit-tglKeluar" placeholder="08/12/2026 14:30" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">CS Penyerah</label>
+            <input type="text" id="edit-csKeluar" placeholder="Nama CS" class="w-full border border-slate-200 rounded-xl px-3 py-2 uppercase" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-600 mb-1">Riwayat Moving Teknisi (Otomatis)</label>
+          <input type="text" id="edit-logMoving" readonly class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-500" />
+        </div>
+
+        <div class="flex justify-end gap-3 pt-2">
+          <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl border border-slate-200 font-semibold text-slate-600">Batal</button>
+          <button type="submit" id="btn-save-edit" class="px-6 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PENGATURAN LINK SPREADSHEET & WEB APP -->
+  <div id="modal-settings" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+      <h3 class="font-extrabold text-lg text-slate-800">Konfigurasi Link Spreadsheet</h3>
+      <p class="text-xs text-slate-500">Cukup tempelkan URL Google Spreadsheet baru di bawah ini ketika berpindah dari file salinan ke file utama tanpa mengubah kode program.</p>
+
+      <div class="space-y-3 text-sm">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">URL Web App Google Apps Script (/exec)</label>
+          <input type="url" id="cfg-webapp" placeholder="https://script.google.com/macros/s/.../exec" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Link Google Spreadsheet</label>
+          <input type="url" id="cfg-sheet" placeholder="https://docs.google.com/spreadsheets/d/..." class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl border text-sm font-semibold">Tutup</button>
+        <button onclick="saveSettings()" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Simpan & Hubungkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // KONFIGURASI DEFAULT (Bisa diganti langsung lewat UI Pengaturan)
+    const DEFAULT_CONFIG = {
+      webAppUrl: localStorage.getItem("srv_webapp_url") || "GANTI_DENGAN_URL_EXEC_APPS_SCRIPT_KAMU",
+      sheetUrl: localStorage.getItem("srv_sheet_url") || "https://docs.google.com/spreadsheets/d/1TT_fGQdlZJ-K_SbktaWBAdAIP0h8OMlsnOwDpn8GVNE/edit"
+    };
+
+    let allRecords = [];
+    let selectedTeknisiDetail = "";
+    let originalTeknisiBeforeEdit = "";
+    let chartOmsetInstance = null;
+    let chartTeknisiInstance = null;
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initDefaultDate();
+      loadData();
+    });
+
+    function initDefaultDate() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const yyyy = now.getFullYear();
+      document.getElementById("cs-tgl").value = `${dd}/${mm}/${yyyy}`;
+      updateNotaPreview();
+    }
+
+    function switchTab(tab) {
+      ["dashboard", "cs", "teknisi", "pengambilan"].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add("hidden");
+        document.getElementById(`nav-${t}`).classList.remove("active");
+        document.getElementById(`nav-${t}`).classList.add("text-slate-300");
+      });
+      document.getElementById(`view-${tab}`).classList.remove("hidden");
+      document.getElementById(`nav-${tab}`).classList.add("active");
+      document.getElementById(`nav-${tab}`).classList.remove("text-slate-300");
+
+      const titles = {
+        dashboard: "Dashboard & Laporan Omset",
+        cs: "Meja Customer Service & Cetak Nota",
+        teknisi: "Workbench Teknisi & Riwayat Moving",
+        pengambilan: "Kasir, Pengambilan Unit & Pelacakan Komplain"
+      };
+      document.getElementById("page-title").innerText = titles[tab];
+    }
+
+    async function loadData() {
+      const statusEl = document.getElementById("conn-status");
+      const dotEl = document.getElementById("conn-dot");
+      statusEl.innerText = "Menyinkronkan...";
+      dotEl.className = "w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse";
+
+      if (!DEFAULT_CONFIG.webAppUrl.startsWith("http")) {
+        statusEl.innerText = "URL Script Belum Diisi";
+        dotEl.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+        openSettingsModal();
+        return;
+      }
+
+      const monthTab = document.getElementById("month-selector").value;
+      try {
+        const url = `${DEFAULT_CONFIG.webAppUrl}?action=getAllData&monthTab=${encodeURIComponent(monthTab)}&sheetUrl=${encodeURIComponent(DEFAULT_CONFIG.sheetUrl)}`;
+        const res = await fetch(url);
+        const json = await res.json();
+
+        if (json.status === "success") {
+          allRecords = json.records || [];
+          statusEl.innerText = "Terhubung ke Sheets";
+          dotEl.className = "w-2.5 h-2.5 rounded-full bg-emerald-400";
+          document.getElementById("active-sheet-name").innerText = `${json.title} (${json.sheetName})`;
+          autoSuggestNota();
+          populateTeknisiFilter();
+          renderAll();
+        } else {
+          throw new Error(json.message);
+        }
+      } catch (err) {
+        statusEl.innerText = "Gagal Terhubung";
+        dotEl.className = "w-2.5 h-2.5 rounded-full bg-rose-500";
+        alert("Gagal memuat data: " + err.message);
+      }
+    }
+
+    function autoSuggestNota() {
+      if (allRecords.length > 0) {
+        const nums = allRecords.map(r => parseInt(r.noNota.replace(/\D/g, ""), 10)).filter(n => !isNaN(n));
+        if (nums.length > 0) {
+          document.getElementById("cs-nota").value = Math.max(...nums) + 1;
+          updateNotaPreview();
+        }
+      }
+    }
+
+    function getFilteredRecords() {
+      const dateVal = document.getElementById("filter-date").value;
+      if (!dateVal) return allRecords;
+      const [y, m, d] = dateVal.split("-");
+      const target1 = `${d}/${m}/${y}`;
+      const target2 = `${Number(m)}/${Number(d)}/${y}`;
+      return allRecords.filter(r => r.tglMasuk.includes(target1) || r.tglMasuk.includes(target2));
+    }
+
+    function clearDateFilter() {
+      document.getElementById("filter-date").value = "";
+      renderAll();
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderTeknisiTable();
+      renderPengambilanTable();
+    }
+
+    function renderDashboard() {
+      const data = getFilteredRecords();
+      let totalOmset = 0;
+      let countProses = 0;
+      let countDoneToko = 0;
+      let countCancel = 0;
+
+      const omsetPerTanggal = {};
+      const tekStats = {};
+
+      data.forEach(r => {
+        const st = r.status.toUpperCase();
+        if (st === "DONE" || st === "DIAMBIL") {
+          totalOmset += r.harga;
+          const tglKey = r.tglKeluar ? r.tglKeluar.split(" ")[0] : r.tglMasuk;
+          omsetPerTanggal[tglKey] = (omsetPerTanggal[tglKey] || 0) + r.harga;
+        }
+        if (st === "PROSES" || st === "CEK") countProses++;
+        if (st === "DONE") countDoneToko++;
+        if (st === "CANCEL" || st === "KOMPLAIN") countCancel++;
+
+        const tek = (r.teknisi || "BELUM DITENTUKAN").toUpperCase();
+        if (!tekStats[tek]) tekStats[tek] = { omset: 0, items: [] };
+        if (st === "DONE" || st === "DIAMBIL") tekStats[tek].omset += r.harga;
+        tekStats[tek].items.push(r);
+      });
+
+      document.getElementById("kpi-omset").innerText = "Rp " + totalOmset.toLocaleString("id-ID");
+      document.getElementById("kpi-proses").innerText = countProses + " Unit";
+      document.getElementById("kpi-belum-diambil").innerText = countDoneToko + " Unit";
+      document.getElementById("kpi-cancel").innerText = countCancel + " Unit";
+
+      renderCharts(omsetPerTanggal, tekStats);
+      renderTeknisiPills(tekStats);
+    }
+
+    function renderCharts(omsetPerTanggal, tekStats) {
+      const labelsTgl = Object.keys(omsetPerTanggal).slice(-14);
+      const valuesTgl = labelsTgl.map(k => omsetPerTanggal[k]);
+
+      if (chartOmsetInstance) chartOmsetInstance.destroy();
+      chartOmsetInstance = new Chart(document.getElementById("chartOmset"), {
+        type: "bar",
+        data: {
+          labels: labelsTgl,
+          datasets: [{
+            label: "Omset (Rp)",
+            data: valuesTgl,
+            backgroundColor: "#059669",
+            borderRadius: 8
+          }]
+        },
+        options: { responsive: true, plugins: { legend: { display: false } } }
+      });
+
+      const tekLabels = Object.keys(tekStats).filter(k => k !== "BELUM DITENTUKAN");
+      const tekValues = tekLabels.map(k => tekStats[k].omset);
+
+      if (chartTeknisiInstance) chartTeknisiInstance.destroy();
+      chartTeknisiInstance = new Chart(document.getElementById("chartTeknisi"), {
+        type: "doughnut",
+        data: {
+          labels: tekLabels,
+          datasets: [{
+            data: tekValues,
+            backgroundColor: ["#059669", "#0284c7", "#d97706", "#7c3aed", "#db2777", "#4f46e5"]
+          }]
+        },
+        options: { responsive: true, cutout: "65%" }
+      });
+    }
+
+    function renderTeknisiPills(tekStats) {
+      const container = document.getElementById("teknisi-pills");
+      const names = Object.keys(tekStats).filter(n => n !== "BELUM DITENTUKAN");
+      if (!selectedTeknisiDetail && names.length > 0) selectedTeknisiDetail = names[0];
+
+      container.innerHTML = names.map(name => `
+        <button onclick="selectTeknisiDetail('${name}')"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${selectedTeknisiDetail === name ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+          ${name} (${tekStats[name].items.length} Unit • Rp ${tekStats[name].omset.toLocaleString("id-ID")})
+        </button>
+      `).join("");
+
+      const box = document.getElementById("teknisi-detail-box");
+      const activeData = tekStats[selectedTeknisiDetail];
+      if (!activeData) {
+        box.innerHTML = `<p class="text-xs text-slate-400">Belum ada data teknisi pada filter ini.</p>`;
+        return;
+      }
+
+      box.innerHTML = `
+        <table class="w-full text-left text-xs border-collapse mt-2">
+          <thead>
+            <tr class="bg-slate-50 text-slate-500 border-b">
+              <th class="p-3">No Nota</th>
+              <th class="p-3">Jenis & Merk/Seri</th>
+              <th class="p-3">Keluhan / Kerusakan</th>
+              <th class="p-3">Status</th>
+              <th class="p-3 text-right">Omset</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${activeData.items.map(i => `
+              <tr>
+                <td class="p-3 font-bold text-emerald-700">#${i.noNota}</td>
+                <td class="p-3 font-semibold">${i.unit} — ${i.seri}</td>
+                <td class="p-3 text-slate-600">${i.kerusakan || i.keluhan}</td>
+                <td class="p-3">${badgeStatus(i.status)}</td>
+                <td class="p-3 text-right font-bold">Rp ${i.harga.toLocaleString("id-ID")}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function selectTeknisiDetail(name) {
+      selectedTeknisiDetail = name;
+      renderDashboard();
+    }
+
+    function populateTeknisiFilter() {
+      const sel = document.getElementById("filter-tek-nama");
+      const set = new Set(allRecords.map(r => r.teknisi.toUpperCase()).filter(Boolean));
+      sel.innerHTML = `<option value="">Semua Teknisi</option>` + Array.from(set).map(t => `<option value="${t}">${t}</option>`).join("");
+    }
+
+    function renderTeknisiTable() {
+      const tekFilter = document.getElementById("filter-tek-nama").value;
+      const stFilter = document.getElementById("filter-tek-status").value;
+      const q = document.getElementById("search-tek").value.toLowerCase();
+
+      const rows = getFilteredRecords().filter(r => {
+        if (tekFilter && r.teknisi.toUpperCase() !== tekFilter) return false;
+        if (stFilter && r.status.toUpperCase() !== stFilter) return false;
+        if (q && !`${r.noNota} ${r.nama} ${r.seri} ${r.keluhan}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById("tbody-teknisi").innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="p-4">
+            <span class="font-extrabold text-emerald-700">#${r.noNota}</span>
+            <p class="text-xs text-slate-400">${r.tglMasuk}</p>
+          </td>
+          <td class="p-4">
+            <p class="font-bold text-slate-800">${r.seri}</p>
+            <p class="text-xs text-slate-500">${r.unit} • ${r.nama}</p>
+          </td>
+          <td class="p-4 max-w-xs">
+            <p class="text-slate-700 font-medium">${r.keluhan}</p>
+            ${r.kerusakan ? `<p class="text-xs text-emerald-700 mt-0.5">Diagnosa: ${r.kerusakan}</p>` : ""}
+            ${r.ketTeknisi ? `<p class="text-xs text-rose-600 mt-0.5">Ket: ${r.ketTeknisi}</p>` : ""}
+          </td>
+          <td class="p-4">
+            <span class="font-bold text-slate-800">${r.teknisi || "-"}</span>
+            ${r.logMoving ? `<p class="text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded mt-1">⇄ ${r.logMoving}</p>` : ""}
+          </td>
+          <td class="p-4">${badgeStatus(r.status)}</td>
+          <td class="p-4 text-right">
+            <button onclick="openEditModal(${r.rowIndex})" class="bg-slate-800 hover:bg-slate-900 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+              Update / Moving
+            </button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function renderPengambilanTable() {
+      const q = document.getElementById("search-kasir").value.toLowerCase();
+      const rows = getFilteredRecords().filter(r => {
+        if (q && !`${r.noNota} ${r.nama} ${r.whatsapp} ${r.seri} ${r.teknisi}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById("tbody-pengambilan").innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="p-4">
+            <span class="font-extrabold text-emerald-700">#${r.noNota}</span>
+            <p class="text-[11px] text-slate-400">Masuk: ${r.tglMasuk}</p>
+          </td>
+          <td class="p-4">
+            <p class="font-bold text-slate-800">${r.nama}</p>
+            <p class="text-xs text-slate-500">${r.seri} • WA: ${r.whatsapp}</p>
+          </td>
+          <td class="p-4">
+            <p class="font-bold text-slate-700">Teknisi: ${r.teknisi || "-"}</p>
+            <p class="text-xs text-slate-500">${r.perbaikan || r.keluhan}</p>
+          </td>
+          <td class="p-4 space-y-1">
+            ${badgeStatus(r.status)}
+            <p class="text-xs font-medium text-slate-600">${r.statusKonfirmasi}</p>
+            ${r.tglKeluar ? `<p class="text-[11px] text-emerald-700 font-semibold">Keluar: ${r.tglKeluar}</p>` : ""}
+            ${r.ketCs ? `<p class="text-[11px] text-amber-700">Ket CS: ${r.ketCs}</p>` : ""}
+          </td>
+          <td class="p-4">
+            <p class="font-extrabold text-slate-800">Rp ${r.harga.toLocaleString("id-ID")}</p>
+            ${r.estimasiHarga ? `<p class="text-[11px] text-slate-400">Est: Rp ${r.estimasiHarga.toLocaleString("id-ID")}</p>` : ""}
+          </td>
+          <td class="p-4 text-right">
+            <button onclick="openEditModal(${r.rowIndex})" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">
+              Kasir / Ambil / Komplain
+            </button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function badgeStatus(st) {
+      const s = (st || "").toUpperCase();
+      const map = {
+        DONE: "bg-emerald-100 text-emerald-800",
+        DIAMBIL: "bg-teal-100 text-teal-800",
+        PROSES: "bg-blue-100 text-blue-800",
+        CEK: "bg-indigo-100 text-indigo-800",
+        CANCEL: "bg-rose-100 text-rose-800",
+        KOMPLAIN: "bg-amber-100 text-amber-800"
+      };
+      return `<span class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold ${map[s] || 'bg-slate-100 text-slate-700'}">${s}</span>`;
+    }
+
+    function updateNotaPreview() {
+      document.getElementById("prev-nota").innerText = document.getElementById("cs-nota").value || "-";
+      document.getElementById("prev-tgl").innerText = document.getElementById("cs-tgl").value || "-";
+      document.getElementById("prev-nama").innerText = document.getElementById("cs-nama").value || "Nama Pelanggan";
+      document.getElementById("prev-wa").innerText = document.getElementById("cs-wa").value || "-";
+      document.getElementById("prev-unit").innerText = document.getElementById("cs-unit").value;
+      document.getElementById("prev-seri").innerText = document.getElementById("cs-seri").value || "-";
+      document.getElementById("prev-teknisi").innerText = document.getElementById("cs-teknisi").value.toUpperCase() || "-";
+      document.getElementById("prev-keluhan").innerText = document.getElementById("cs-keluhan").value || "-";
+      document.getElementById("prev-ket").innerText = document.getElementById("cs-ket").value || "-";
+      const est = Number(document.getElementById("cs-estimasi").value || 0);
+      document.getElementById("prev-estimasi").innerText = "Rp " + est.toLocaleString("id-ID");
+      document.getElementById("prev-ttd-nama").innerText = `( ${document.getElementById("cs-nama").value || "Pelanggan"} )`;
+      document.getElementById("prev-ttd-cs").innerText = `( ${document.getElementById("cs-petugas").value.toUpperCase() || "Admin CS"} )`;
+    }
+
+    async function submitCsForm(e) {
+      e.preventDefault();
+      const btn = document.getElementById("btn-submit-cs");
+      btn.disabled = true;
+      btn.innerText = "Menyimpan ke Spreadsheet...";
+
+      const payload = {
+        status: "PROSES",
+        noNota: document.getElementById("cs-nota").value,
+        tglMasuk: document.getElementById("cs-tgl").value,
+        nama: document.getElementById("cs-nama").value,
+        whatsapp: document.getElementById("cs-wa").value,
+        unit: document.getElementById("cs-unit").value,
+        seri: document.getElementById("cs-seri").value,
+        keluhan: document.getElementById("cs-keluhan").value,
+        csMasuk: document.getElementById("cs-petugas").value.toUpperCase(),
+        teknisi: document.getElementById("cs-teknisi").value.toUpperCase(),
+        estimasiHarga: document.getElementById("cs-estimasi").value,
+        ketCs: document.getElementById("cs-ket").value
+      };
+
+      try {
+        const res = await fetch(DEFAULT_CONFIG.webAppUrl, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "createService",
+            sheetUrl: DEFAULT_CONFIG.sheetUrl,
+            monthTab: document.getElementById("month-selector").value,
+            payload
+          })
+        });
+        const json = await res.json();
+        if (json.status === "success") {
+          alert(json.message);
+          loadData();
+        } else {
+          alert("Error: " + json.message);
+        }
+      } catch (err) {
+        alert("Gagal menyimpan: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Simpan ke Spreadsheet & Terbitkan Nota";
+      }
+    }
+
+    function openEditModal(rowIndex) {
+      const r = allRecords.find(item => item.rowIndex === rowIndex);
+      if (!r) return;
+
+      originalTeknisiBeforeEdit = (r.teknisi || "").toUpperCase();
+      document.getElementById("edit-rowIndex").value = r.rowIndex;
+      document.getElementById("edit-noNota").value = r.noNota;
+      document.getElementById("edit-nota-title").innerText = r.noNota;
+      document.getElementById("edit-info-unit").innerText = `${r.nama} • ${r.unit} ${r.seri}`;
+      document.getElementById("edit-info-keluhan").innerText = r.keluhan;
+
+      document.getElementById("edit-status").value = r.status.toUpperCase();
+      document.getElementById("edit-teknisi").value = r.teknisi;
+      document.getElementById("edit-kerusakan").value = r.kerusakan;
+      document.getElementById("edit-perbaikan").value = r.perbaikan;
+      document.getElementById("edit-qc").value = r.hasilQc;
+      document.getElementById("edit-ketTeknisi").value = r.ketTeknisi;
+      document.getElementById("edit-konfirmasi").value = r.statusKonfirmasi || "Belum Dikonfirmasi";
+      document.getElementById("edit-ketCs").value = r.ketCs;
+      document.getElementById("edit-harga").value = r.harga || "";
+      document.getElementById("edit-tglKeluar").value = r.tglKeluar;
+      document.getElementById("edit-csKeluar").value = r.csKeluar;
+      document.getElementById("edit-logMoving").value = r.logMoving;
+
+      document.getElementById("modal-edit").classList.remove("hidden");
+      document.getElementById("modal-edit").classList.add("flex");
+    }
+
+    function closeEditModal() {
+      document.getElementById("modal-edit").classList.add("hidden");
+      document.getElementById("modal-edit").classList.remove("flex");
+    }
+
+    function autoFillKonfirmasiTime() {
+      const val = document.getElementById("edit-konfirmasi").value;
+      const ketCs = document.getElementById("edit-ketCs");
+      if (val === "Sudah Dikonfirmasi WA" && !ketCs.value) {
+        const now = new Date();
+        ketCs.value = `Konfirmasi WA pada ${now.toLocaleDateString("id-ID")} ${now.toLocaleTimeString("id-ID", {hour: '2-digit', minute:'2-digit'})}`;
+      }
+    }
+
+    async function submitUpdateRecord(e) {
+      e.preventDefault();
+      const btn = document.getElementById("btn-save-edit");
+      btn.disabled = true;
+      btn.innerText = "Menyimpan...";
+
+      const newTek = document.getElementById("edit-teknisi").value.toUpperCase().trim();
+      let logMoving = document.getElementById("edit-logMoving").value;
+      if (originalTeknisiBeforeEdit && newTek && originalTeknisiBeforeEdit !== newTek) {
+        const nowStr = new Date().toLocaleDateString("id-ID");
+        const entry = `Moving ${originalTeknisiBeforeEdit} -> ${newTek} (${nowStr})`;
+        logMoving = logMoving ? `${logMoving} | ${entry}` : entry;
+      }
+
+      const payload = {
+        rowIndex: document.getElementById("edit-rowIndex").value,
+        noNota: document.getElementById("edit-noNota").value,
+        status: document.getElementById("edit-status").value,
+        teknisi: newTek,
+        kerusakan: document.getElementById("edit-kerusakan").value,
+        perbaikan: document.getElementById("edit-perbaikan").value,
+        hasilQc: document.getElementById("edit-qc").value,
+        ketTeknisi: document.getElementById("edit-ketTeknisi").value,
+        statusKonfirmasi: document.getElementById("edit-konfirmasi").value,
+        ketCs: document.getElementById("edit-ketCs").value,
+        harga: document.getElementById("edit-harga").value,
+        tglKeluar: document.getElementById("edit-tglKeluar").value,
+        csKeluar: document.getElementById("edit-csKeluar").value.toUpperCase(),
+        logMoving
+      };
+
+      try {
+        const res = await fetch(DEFAULT_CONFIG.webAppUrl, {
+          method: "POST",
+          body: JSON.stringify({
+            action: "updateService",
+            sheetUrl: DEFAULT_CONFIG.sheetUrl,
+            monthTab: document.getElementById("month-selector").value,
+            payload
+          })
+        });
+        const json = await res.json();
+        if (json.status === "success") {
+          closeEditModal();
+          loadData();
+        } else {
+          alert("Error: " + json.message);
+        }
+      } catch (err) {
+        alert("Gagal update: " + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Simpan Perubahan";
+      }
+    }
+
+    function openSettingsModal() {
+      document.getElementById("cfg-webapp").value = DEFAULT_CONFIG.webAppUrl;
+      document.getElementById("cfg-sheet").value = DEFAULT_CONFIG.sheetUrl;
+      document.getElementById("modal-settings").classList.remove("hidden");
+      document.getElementById("modal-settings").classList.add("flex");
+    }
+
+    function closeSettingsModal() {
+      document.getElementById("modal-settings").classList.add("hidden");
+      document.getElementById("modal-settings").classList.remove("flex");
+    }
+
+    function saveSettings() {
+      const w = document.getElementById("cfg-webapp").value.trim();
+      const s = document.getElementById("cfg-sheet").value.trim();
+      localStorage.setItem("srv_webapp_url", w);
+      localStorage.setItem("srv_sheet_url", s);
+      DEFAULT_CONFIG.webAppUrl = w;
+      DEFAULT_CONFIG.sheetUrl = s;
+      closeSettingsModal();
+      loadData();
+    }
+
+    function resetCsForm() {
+      document.getElementById("form-cs").reset();
+      initDefaultDate();
+      autoSuggestNota();
+    }
+  </script>
+</body>
+</html>
